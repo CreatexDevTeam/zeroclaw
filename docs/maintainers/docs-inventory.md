@@ -50,6 +50,7 @@ Last reviewed: **February 18, 2026**.
 | `docs/channels-reference.md` | Current Reference | users/operators |
 | `docs/nextcloud-talk-setup.md` | Current Guide | operators |
 | `docs/config-reference.md` | Current Reference | operators |
+| `docs/reference/api/websocket-reference.md` | Current Reference | mobile developers / integration developers |
 | `docs/custom-providers.md` | Current Integration Guide | integration developers |
 | `docs/zai-glm-setup.md` | Current Provider Setup Guide | users/operators |
 | `docs/langgraph-integration.md` | Current Integration Guide | integration developers |

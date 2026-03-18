@@ -88,6 +88,7 @@ Last refreshed: **February 18, 2026**.
 - [channels-reference.md](reference/api/channels-reference.md)
 - [nextcloud-talk-setup.md](setup-guides/nextcloud-talk-setup.md)
 - [config-reference.md](reference/api/config-reference.md)
+- [websocket-reference.md](reference/api/websocket-reference.md)
 - [custom-providers.md](contributing/custom-providers.md)
 - [zai-glm-setup.md](setup-guides/zai-glm-setup.md)
 - [langgraph-integration.md](contributing/langgraph-integration.md)

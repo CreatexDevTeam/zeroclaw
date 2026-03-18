@@ -73,6 +73,67 @@ pub struct CronAddBody {
 
 // ── Handlers ────────────────────────────────────────────────────
 
+/// GET /swagger — HTML page that loads Swagger UI from a CDN
+///
+/// This is a simple static page that expects the OpenAPI schema to be
+/// available at `/swagger/openapi.json` on the same origin.
+pub async fn handle_swagger_ui() -> impl IntoResponse {
+    const HTML: &str = r#"<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="SwaggerUI" />
+    <title>SwaggerUI</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui.css"
+    />
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script
+      src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-bundle.js"
+      crossorigin
+    ></script>
+    <script
+      src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-standalone-preset.js"
+      crossorigin
+    ></script>
+    <script>
+      window.onload = () => {
+        window.ui = SwaggerUIBundle({
+          url: '/swagger/openapi.json',
+          dom_id: '#swagger-ui',
+          presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+          layout: 'StandaloneLayout',
+        });
+      };
+    </script>
+  </body>
+</html>
+"#;
+
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        HTML,
+    )
+}
+
+/// GET /swagger/openapi.json — OpenAPI schema for the gateway
+///
+/// This endpoint is intentionally unauthenticated so tools and humans can
+/// discover the API surface without prior pairing.
+pub async fn handle_swagger_openapi() -> impl IntoResponse {
+    let body = include_str!("../../web/public/swagger/openapi.json");
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json")],
+        body,
+    )
+}
+
 /// GET /api/status — system status overview
 pub async fn handle_api_status(
     State(state): State<AppState>,

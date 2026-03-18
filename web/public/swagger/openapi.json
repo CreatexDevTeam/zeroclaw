@@ -1,0 +1,868 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ZeroClaw Gateway API",
+    "version": "0.1.0",
+    "description": "HTTP API used by the ZeroClaw web dashboard and external clients."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:42617",
+      "description": "Local gateway"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "model": { "type": "string" },
+          "temperature": { "type": "number" },
+          "uptime_seconds": { "type": "integer" },
+          "gateway_port": { "type": "integer" },
+          "locale": { "type": "string" },
+          "memory_backend": { "type": "string" },
+          "paired": { "type": "boolean" },
+          "channels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "health": {
+            "type": "object"
+          }
+        }
+      },
+      "ConfigGetResponse": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": ["toml"]
+          },
+          "content": {
+            "type": "string",
+            "description": "Configuration serialized as TOML with sensitive fields masked."
+          }
+        },
+        "required": ["format", "content"]
+      },
+      "CronJob": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string", "nullable": true },
+          "command": { "type": "string" },
+          "next_run": { "type": "string", "format": "date-time" },
+          "last_run": { "type": "string", "format": "date-time", "nullable": true },
+          "last_status": { "type": "string", "nullable": true },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "CronJobsResponse": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CronJob" }
+          }
+        }
+      },
+      "CronAddRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Cron expression understood by the ZeroClaw scheduler."
+          },
+          "command": {
+            "type": "string",
+            "description": "Shell command to execute."
+          }
+        },
+        "required": ["schedule", "command"]
+      },
+      "CronAddResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" },
+          "job": { "$ref": "#/components/schemas/CronJob" }
+        }
+      },
+      "CronRun": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "job_id": { "type": "string" },
+          "started_at": { "type": "string", "format": "date-time" },
+          "finished_at": { "type": "string", "format": "date-time" },
+          "status": { "type": "string" },
+          "output": { "type": "string" },
+          "duration_ms": { "type": "integer" }
+        }
+      },
+      "CronRunsResponse": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CronRun" }
+          }
+        }
+      },
+      "MemoryEntry": {
+        "type": "object",
+        "description": "Represents a memory item; exact shape depends on backend.",
+        "properties": {
+          "key": { "type": "string" },
+          "content": { "type": "string" },
+          "category": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "MemoryQueryParams": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "If set, perform semantic search instead of listing."
+          },
+          "category": {
+            "type": "string",
+            "description": "Filter by category (core, daily, conversation, or custom)."
+          }
+        }
+      },
+      "MemoryStoreRequest": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "content": { "type": "string" },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional category; defaults to core."
+          }
+        },
+        "required": ["key", "content"]
+      },
+      "StatusOk": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" }
+        }
+      },
+      "IntegrationsResponse": {
+        "type": "object",
+        "properties": {
+          "integrations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "description": { "type": "string" },
+                "category": { "type": "string" },
+                "status": { "type": "object" }
+              }
+            }
+          }
+        }
+      },
+      "IntegrationsSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "category": { "type": "string" },
+                "status": { "type": "object" }
+              }
+            }
+          }
+        }
+      },
+      "DoctorResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": { "type": "object" }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "ok": { "type": "integer" },
+              "warnings": { "type": "integer" },
+              "errors": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "CostResponse": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "object",
+            "properties": {
+              "session_cost_usd": { "type": "number" },
+              "daily_cost_usd": { "type": "number" },
+              "monthly_cost_usd": { "type": "number" },
+              "total_tokens": { "type": "integer" },
+              "request_count": { "type": "integer" },
+              "by_model": { "type": "object" }
+            }
+          }
+        }
+      },
+      "CliToolsResponse": {
+        "type": "object",
+        "properties": {
+          "cli_tools": {
+            "type": "array",
+            "items": { "type": "object" }
+          }
+        }
+      },
+      "ToolsResponse": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "description": { "type": "string" },
+                "parameters": { "type": "object" }
+              }
+            }
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "health": { "type": "object" }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/status": {
+      "get": {
+        "summary": "System status",
+        "description": "Returns high-level system status and configuration used by the dashboard.",
+        "responses": {
+          "200": {
+            "description": "Status information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "summary": "Get current config",
+        "description": "Returns the current configuration as TOML wrapped in a JSON object, with sensitive fields masked.",
+        "responses": {
+          "200": {
+            "description": "Current configuration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConfigGetResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Serialization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update config",
+        "description": "Replaces the configuration with the provided TOML string.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string",
+                "description": "Configuration encoded as TOML."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Config updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StatusOk" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid TOML or config validation failed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to save config",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tools": {
+      "get": {
+        "summary": "List registered tools",
+        "responses": {
+          "200": {
+            "description": "List of tools",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ToolsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cron": {
+      "get": {
+        "summary": "List cron jobs",
+        "responses": {
+          "200": {
+            "description": "Cron jobs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CronJobsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to list cron jobs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add cron job",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CronAddRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Job added",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CronAddResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to add cron job",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cron/{id}/runs": {
+      "get": {
+        "summary": "List cron job runs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "description": "Maximum number of runs to return (default 20)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runs listed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CronRunsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Cron job not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to list runs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cron/{id}": {
+      "delete": {
+        "summary": "Delete cron job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job removed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StatusOk" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to remove cron job",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations": {
+      "get": {
+        "summary": "List integrations",
+        "responses": {
+          "200": {
+            "description": "Integrations and their status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IntegrationsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/settings": {
+      "get": {
+        "summary": "Integration settings",
+        "description": "Returns per-integration enabled flag, category, and status.",
+        "responses": {
+          "200": {
+            "description": "Settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationsSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doctor": {
+      "post": {
+        "summary": "Run diagnostics",
+        "responses": {
+          "200": {
+            "description": "Diagnostic results and summary.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DoctorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memory": {
+      "get": {
+        "summary": "List or search memory",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "If set, perform semantic search instead of listing."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by category (core, daily, conversation, or custom)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of memory entries or search results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/MemoryEntry" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Memory operation failed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Store memory",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MemoryStoreRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StatusOk" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Store failed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memory/{key}": {
+      "delete": {
+        "summary": "Delete memory entry",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entry deleted (or not found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string" },
+                    "deleted": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Delete failed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cost": {
+      "get": {
+        "summary": "Cost summary",
+        "responses": {
+          "200": {
+            "description": "Cost metrics.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CostResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Cost summary failure.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cli-tools": {
+      "get": {
+        "summary": "Discover CLI tools",
+        "responses": {
+          "200": {
+            "description": "Discovered CLI tools.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CliToolsResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Component health",
+        "responses": {
+          "200": {
+            "description": "Health snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

@@ -10,6 +10,7 @@ import {
   DollarSign,
   Activity,
   Stethoscope,
+  BookOpen,
 } from 'lucide-react';
 import { t } from '@/lib/i18n';
 
@@ -18,6 +19,7 @@ const navItems = [
   { to: '/agent', icon: MessageSquare, labelKey: 'nav.agent' },
   { to: '/tools', icon: Wrench, labelKey: 'nav.tools' },
   { to: '/cron', icon: Clock, labelKey: 'nav.cron' },
+  { to: '/swagger', icon: BookOpen, labelKey: 'nav.swagger' },
   { to: '/integrations', icon: Puzzle, labelKey: 'nav.integrations' },
   { to: '/memory', icon: Brain, labelKey: 'nav.memory' },
   { to: '/config', icon: Settings, labelKey: 'nav.config' },
